@@ -3,7 +3,7 @@
 \usepackage{amsmath}
 \usepackage{amsfonts}
 \usepackage{url}
-\usepackage[a4paper, margin=4cm]{geometry}
+\usepackage[letterpaper,top=2cm,bottom=2cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
 \usepackage{booktabs}
 \title{Link Prediction}
 \author{Jevi Waugh \\  s4882967 \\ INFS7450 Social Media Analytics \\ Faculty of Engineering, Architecture  and Information Technology \\ Jevi.waugh@student.uq.edu.au}
@@ -17,59 +17,39 @@
 \section{Introduction}
 % ─────────────────────────────────────────────
 
-Link prediction is a fundamental problem in network analysis: given an observed
-snapshot of a graph, the task is to infer which edges are missing or are likely
-to form in the future. Applications span social-network
-friend recommendation, knowledge-graph completion, biological protein interaction
-discovery, and citation network analysis.
+Link prediction is an important problem in network analysis. Given a snapshot of a graph, the aim is to basically predict which edges are missing or may appear in the future. This is useful in areas such as social-network friend recommendation, knowledge-graph completion, and citation network analysis.
 
-This project applies link prediction to an undirected social graph containing
-\textbf{2{,}485 nodes} and \textbf{4{,}969 edges} (average degree $\approx 4$).
-The test set comprises 1{,}000 candidate edges: 100 true positive links hidden
-from the training graph and 900 true negatives.  The objective is to identify
-the 100 most likely edges, evaluated by the metric
+This project applies link prediction to an undirected social graph with \textbf{2{,}485 nodes} and \textbf{4{,}969 edges}, giving an average degree of approximately $4$. The test set contains 1{,}000 candidate edges. Of these, 100 are true positive links that were hidden from the training graph, and 900 are true negative links. The goal is to identify the 100 edges most likely to exist. The performance is evaluated using the metric
 
 \[
   \text{Accuracy} = \frac{\text{correctly predicted edges}}{100}.
 \]
 
-Two complementary methods were implemented: (1)~a neighbourhood-based heuristic
-(Adamic-Adar) that requires no training, and (2)~a supervised Graph Convolutional
-Network (GCN) that learns node embeddings from graph structure and node features.
+Two methods were implemented. The first is a neighbourhood-based heuristic, Adamic-Adar, which does not require training. The second is a supervised Graph Convolutional Network (GCN), which learns node embeddings from the graph structure and node features.
 % ─────────────────────────────────────────────
 \section{Methodology}
 % ─────────────────────────────────────────────
 
 \subsection{Method 1: Adamic-Adar Index}
 
-The Adamic-Adar (AA) index~\cite{adamic2003} is a neighbourhood-based similarity
-score defined for a node pair $(u, v)$ as
+The Adamic-Adar (AA) index~\cite{adamic2003} is a neighbourhood-based similarity score. For a pair of nodes $(u, v)$, it is defined as
 
 \[
   \text{AA}(u, v) = \sum_{w \,\in\, N(u)\,\cap\, N(v)} \frac{1}{\log \deg(w)},
 \]
 
-where $N(u)$ is the set of neighbours of $u$ and $\deg(w)$ is the degree of the
-shared neighbour $w$.  The intuition is that common neighbours with low degree
-are stronger evidence of a social tie than high-degree hubs.  All 1{,}000 test
-edges are scored and the top-100 are selected as the prediction.  No training
-is required; the method runs in seconds.
+where $N(u)$ is the set of neighbours of node $u$, and $\deg(w)$ is the degree of the shared neighbour $w$. The main idea is that low-degree common neighbours give stronger evidence for a possible social link than high-degree nodes. This is because high-degree nodes are connected to many others, so sharing them is less informative.
+
+For this method, all 1{,}000 test edges are scored using the Adamic-Adar index. The top 100 highest-scoring edges are then selected as the predicted links. This method does not require any training and just runs in seconds.
 
 \subsection{Method 2: Supervised Graph Convolutional Network}
 
-The second method trains a GCN encoder jointly with a
-dot-product link decoder using binary cross-entropy.
+The second method uses a supervised Graph Convolutional Network (GCN). The GCN encoder is trained together with a dot-product link decoder using binary cross-entropy loss.
 
-\paragraph{Node features.}
-Five structural features are computed per node from the training graph:
-normalised degree, local clustering coefficient, normalised PageRank score,
-normalised triangle count, and normalised core number (from $k$-core
-decomposition).  These give the GCN meaningful input signals on a graph that
-carries no content attributes.
 
-\paragraph{Architecture.}
-A three-layer GCN encoder maps the $5$-dimensional node features to
-$64$-dimensional embeddings:
+Since the graph does not contain content-based node attributes, five structural features are computed for each node from the training graph. These are normalised degree, local clustering coefficient, normalised PageRank score, normalised triangle count, and normalised core number from $k$-core decomposition. These features give the GCN useful input information based on the structure of the graph.
+
+In terms of the architecture, a three-layer GCN encoder is used to map the $5$-dimensional node features into $64$-dimensional node embeddings:
 
 \begin{equation}
   \mathbf{Z}
@@ -87,13 +67,9 @@ $64$-dimensional embeddings:
   \label{eq:gcn_embedding}
 \end{equation}
 
-where $\mathbf{X}$ is the feature matrix and $\mathbf{A}$ is the normalised
-adjacency.  Hidden layers have width 128 with ReLU activations and dropout
-($p = 0.3$).  Three layers were chosen to expand the receptive field to
-3-hop neighbourhoods, which is important on a sparse graph where 2-hop
-aggregation captures limited structure.
+Here, $\mathbf{X}$ is the node feature matrix and $\mathbf{A}$ is the normalised adjacency matrix. The hidden layers have width 128, with ReLU activations and dropout set to $p = 0.3$. Three GCN layers were used so that each node can aggregate information from up to 3-hop neighbourhoods. This is useful for a sparse graph, since only using 2-hop aggregation may not capture enough graph structure.
 
-\paragraph{Decoder and training.}
+\paragraph{The Decoder and Training.}
 Edge probability is estimated via a dot-product decoder:
 
 \[
@@ -105,13 +81,11 @@ matrix factorisation and avoids the overfitting risk of an MLP decoder on
 small feature sets.  Training uses binary cross-entropy loss on all positive
 training edges paired with an equal number of randomly resampled negative
 edges per epoch.  The optimiser is Adam ($\text{lr} = 10^{-3}$,
-$\lambda = 10^{-4}$ weight decay).
+$\lambda = 10^{-4}$ weight decay) because has adaptive learning rates for different parameters.
 
-\paragraph{Validation protocol.}
-To select the best method fairly, 100 positive edges are held out from the
-training graph and 900 negative edges are sampled, mirroring the 1:9 ratio of
-the test set.  Accuracy is measured on this held-out split, and the winning
-method is retrained on the full training graph before scoring the test set.
+\paragraph{Validation set}
+
+To compare the methods fairly, 100 real edges were taken out of the training graph, and 900 negative edges were sampled. This keeps the same 1:9 ratio as the test set. Accuracy was then measured on this held-out validation set. After choosing the best method, it was trained again using the full training graph before being used to score the test set.
 
 % ─────────────────────────────────────────────
 \section{Results and Discussion}
@@ -119,74 +93,59 @@ method is retrained on the full training graph before scoring the test set.
 
 \subsection{Results}
 
-Table~\ref{tab:results} reports the validation accuracy of each method on the
-held-out split.
+Table~\ref{tab:results} shows the validation score for each method on the held-out split.
 
 \begin{table}[h]
   \centering
-  \caption{Validation accuracy (100 positives, 900 negatives).}
+  \caption{Validation score using the top-100 prediction metric.}
   \label{tab:results}
   \begin{tabular}{lcc}
     \toprule
-    Method          & Validation Accuracy & Training Time \\
+    Method          & Validation Score & Training Time \\
     \midrule
-    Adamic-Adar     & \textbf{0.92}       & $< 1$\,s      \\
-    GCN (3-layer)   & 0.41                & 208\,s        \\
+    Adamic-Adar     & \textbf{0.92}    & $< 1$\,s      \\
+    GCN (3-layer)   & 0.41             & 208\,s        \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-Adamic-Adar achieved 0.92 accuracy on the validation split, placing it in the
-highest marking bracket ($\geq 0.85$).  The GCN achieved 0.41, marginally above
-random chance (0.10 for a uniformly random predictor on a 1:9 set).
-Adamic-Adar was therefore selected, retrained on the full graph, and used to
-generate the final submission.
+Adamic-Adar achieved a validation score of 0.92, meaning that 92 of the top 100 predicted edges were true positive links. The GCN achieved a lower score of 0.41, meaning that 41 of its top 100 predicted edges were correct.
+
+For comparison, a random top-100 selection from the 1{,}000 validation candidates would be expected to recover around 10 true positives, giving an expected score of 0.10. Therefore, the GCN performed better than random selection, but it was still much worse than Adamic-Adar. Adamic-Adar was selected as the final method and was then applied to the full graph.
 
 \subsection{Discussion}
 
 \textbf{Why Adamic-Adar performs so well.}
-Social graphs are known to exhibit strong \emph{triadic closure}: if nodes $u$
-and $v$ both connect to a common neighbour $w$, then an edge $(u, v)$ is likely
-to form.  Adamic-Adar is a direct operationalisation of
-this principle, and the result of 0.92 confirms that the dataset has a
-pronounced triadic-closure structure.
+The Adamic-Adar method performs well because the graph appears to contain a strong triadic-closure pattern. In social graphs, triadic closure means that if two nodes share a common neighbour, then those two nodes are more likely to also be connected. For example, if node $u$ and node $v$ are both connected to the same node $w$, then there is stronger evidence that an edge between $u$ and $v$ may exist or form later.
+
+Adamic-Adar uses this idea directly. It does not try to learn a complicated representation of the graph. Instead, it looks at shared neighbours and gives more importance to shared neighbours with lower degree. This is useful because a low-degree shared neighbour is usually more informative than a high-degree shared neighbour. A high-degree node may be connected to many different parts of the graph, so sharing that node does not necessarily mean that two nodes are closely related. In contrast, sharing a low-degree neighbour gives stronger evidence of a closer local connection.
+
+The validation score of 0.92 suggests that this type of local neighbourhood structure is very important in this dataset. In other words, most of the hidden positive links can be recovered by looking at common neighbours, especially common neighbours that are not large hubs. This makes Adamic-Adar a strong fit for this task because the main signal needed for prediction is already captured by the graph topology itself.
 
 \textbf{Why the GCN underperforms.}
-The supervised GCN faces a harder challenge on this graph for two reasons.
-First, with an average degree of approximately 4, message passing aggregates
-very sparse neighbourhoods; embeddings carry limited discriminative signal even
-with three layers.  Second, the five hand-crafted structural features exhibit
-low inter-node variance:on a sparse, relatively homogeneous graph, most nodes
-share similar degree, clustering, and PageRank profiles, so the GCN input
-offers little to differentiate potential link candidates.  The training loss
-plateaued around 0.42, suggesting the model converged to a near-trivial
-solution.  In contrast, the AA index requires no learning: it directly counts
-shared low-degree neighbours, which is a highly predictive signal for this
-specific graph topology.
+The supervised GCN performs worse because it has a harder learning problem on this specific graph. Although GCNs can be powerful, they usually need useful node features, enough graph structure, or enough training signal to learn meaningful embeddings. In this case, the graph has an average degree of approximately 4, which means that each node only has a small number of neighbours on average. Since GCNs work by passing and aggregating information between neighbouring nodes, sparse neighbourhoods limit the amount of information each node can receive.
 
-These findings are consistent with prior work showing that simple topological
-heuristics often match or outperform learned methods on dense, homophilic social
-networks, while GNN-based approaches tend to excel on
-heterophilic or feature-rich graphs.
+Even with three GCN layers, the model may still not receive enough useful information to clearly separate likely links from unlikely links. The three layers allow nodes to aggregate information from up to 3-hop neighbourhoods, but if those neighbourhoods are sparse or structurally similar, the learned embeddings can still end up being weak. This makes it difficult for the dot-product decoder to assign high scores to the correct hidden edges.
+
+Another issue is that the node features are all hand-crafted structural features. These features include normalised degree, clustering coefficient, PageRank, triangle count, and core number. These are reasonable features to use when the graph has no content attributes, but they may not be discriminative enough here. On a sparse and fairly homogeneous graph, many nodes can have similar structural profiles. For example, many nodes might actually have similar degrees, low clustering values, or similar PageRank scores. If the input features are too similar across nodes, the GCN has limited information to use when learning different node embeddings.
+
+The training loss plateauing around 0.42 also suggests that the model may have converged to a weak or near-trivial solution. This does not necessarily mean the GCN implementation is useless, but it does suggest that the model was not able to extract enough useful signal from the available features and graph structure. In contrast, Adamic-Adar does not need to learn from these features at all. It directly uses the shared-neighbour signal, which appears to be the most useful signal for this dataset.
+\\
+
+Overall, the result shows that a more complex model is not automatically better. The GCN has more flexibility, but that flexibility only helps when the data contains enough information for the model to learn from. In this case, the simple Adamic-Adar heuristic is better matched to the structure of the graph.
 
 % ─────────────────────────────────────────────
 \section{Summary}
 % ─────────────────────────────────────────────
 
-This project implemented and evaluated two link prediction methods on an
-undirected social graph.  The Adamic-Adar heuristic achieved 0.92 validation
-accuracy by exploiting the triadic-closure structure inherent in social networks,
-requiring no training and running in under one second.  The supervised GCN
-achieved 0.41, limited by the graph's sparsity and the low discriminative power
-of structural node features in this setting.
+This project implemented and compared two link prediction methods on an undirected social graph. The first method was Adamic-Adar, a neighbourhood-based heuristic that scores candidate edges using shared neighbours. The second method was a supervised Graph Convolutional Network, which learns node embeddings from structural node features and the graph adjacency matrix.
 
-The key practical insight is that the right level of model complexity should
-match the signal available in the data.  On a sparse, homophilic social graph,
-a well-chosen structural heuristic can outperform a deep learning model that
-lacks rich node features or a sufficiently dense graph to learn from.  Future
-work could explore richer positional encodings (e.g., random-walk embeddings
-via Node2Vec), attention-based aggregation (GAT), or ensemble combinations of
-the two methods to improve the GCN's competitiveness.
+The Adamic-Adar method achieved a validation score of 0.92. This means that 92 of its top 100 predicted edges were correct on the validation split. It also required no training and ran in under one second, making it both accurate and efficient for this task. Its strong result suggests that the graph contains a clear triadic-closure structure, where hidden links can often be found by looking at common neighbours.
+
+The GCN achieved a lower validation score of 0.41. This is still better than random top-100 selection, but it is much weaker than Adamic-Adar. The main limitation is that the graph is sparse and does not contain rich node attributes. While there can be a lot more feature engineering to done, and fine tuning certain hyper-parameters, nonetheless it still performed at a low standard for this dataset. The GCN only had access to five structural features, and these features may not have been different enough across nodes to support strong link prediction. As a result, the learned embeddings did not perform as well as the direct neighbourhood-based score.
+\\
+
+The main practical lesson is that the method should match the type of signal available in the data. On this graph, the strongest signal comes from local shared-neighbour structure, so Adamic-Adar is the better choice. A deeper learning model is not always better, especially when the graph is sparse and the node features are limited. Future work could test richer graph representations, such as Node2Vec random-walk embeddings.
 
 % ─────────────────────────────────────────────
 \begin{thebibliography}{9}
