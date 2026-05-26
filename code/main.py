@@ -6,7 +6,7 @@ import torch.nn.functional as F
 import networkx as nx
 import numpy as np
 
-from torch_geometric.nn import GCNConv
+from torch_geometric.nn import GCNConv, Node2Vec
 from torch_geometric.data import Data
 from torch_geometric.utils import negative_sampling
 
@@ -210,10 +210,10 @@ def main():
     in_channels = feat_training.shape[1] 
 
     gcn_val = GCNModel(in_channels=in_channels, hidden_channels=128,
-                       latent_dim=32, epochs=2000,lr=1e-3, dropout=0.5)
+                       latent_dim=64, epochs=30000,lr=1e-3, dropout=0.1)
     print(f"Training for {2000} epochs on {gcn_val.device}...")
     gcn_val.fit(G_train, feat_training, debugmode=True)
-
+    gcn_val.saving_weights(WEIGHTS_PATH)
     gcn_ranked = gcn_val.score_edges(val_edges)
     gcn_acc = evaluate(gcn_ranked, VAL_PS, top_k=TOP_K)
     print(f"Validation accuracy: {gcn_acc:.4f}")
@@ -230,6 +230,8 @@ def main():
     top100 = final_model.score_edges(test_edges)[:TOP_K]
     save_pred(top100, OUTPUT_PATH)
     print(f"Top{TOP_K} predictions saved at {OUTPUT_PATH}")
+
+    
 
 
 if __name__ == "__main__":
