@@ -194,14 +194,14 @@ def main():
     print(f"Test edges: {len(test_edges)}")
 
     # mirror the test set ratio (1:9)
-    G_train, val_pos = train_val_split(G, n_val=100, seed=int(STUDENTID))
+    G_train, VAL_PS = train_val_split(G, n_val=100, seed=int(STUDENTID))
     val_neg = sample_negative_edges(G_train, n=900, seed=int(STUDENTID))
-    val_edges = val_pos + val_neg
+    val_edges = VAL_PS + val_neg
 
     print("Adamic-Adar")
     AM = AdamicAdarModel(G_train)
     AA_ranking = AM.score_edges(val_edges)
-    AA_accuracy = evaluate(AA_ranking, val_pos, top_k=TOP_K)
+    AA_accuracy = evaluate(AA_ranking, VAL_PS, top_k=TOP_K)
     print(f"Validation score: {AA_accuracy:.4f}")
 
 
@@ -209,13 +209,13 @@ def main():
     feat_training = centralities(G_train)
     in_channels = feat_training.shape[1] 
 
-    gcn_val = GCNModel(in_channels=in_channels, hidden_channels=256,
-                       latent_dim=128, epochs=2000,lr=1e-3, dropout=0.6)
+    gcn_val = GCNModel(in_channels=in_channels, hidden_channels=128,
+                       latent_dim=32, epochs=2000,lr=1e-3, dropout=0.5)
     print(f"Training for {2000} epochs on {gcn_val.device}...")
     gcn_val.fit(G_train, feat_training, debugmode=True)
 
     gcn_ranked = gcn_val.score_edges(val_edges)
-    gcn_acc = evaluate(gcn_ranked, val_pos, top_k=TOP_K)
+    gcn_acc = evaluate(gcn_ranked, VAL_PS, top_k=TOP_K)
     print(f"Validation accuracy: {gcn_acc:.4f}")
     print(f"GCN={gcn_acc:.4f})")
 
@@ -224,8 +224,7 @@ def main():
     print(f"Best method: {best.upper()}")
 
     # Adamic seemed to be the best at 92% with my seed
-    final_model = AdamicAdarModel()
-    final_model.fit(G)
+    final_model = AdamicAdarModel(G)
 
     # score all 1000 test edges and keep the top 100
     top100 = final_model.score_edges(test_edges)[:TOP_K]
